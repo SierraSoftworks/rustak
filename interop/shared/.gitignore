@@ -1,0 +1,4 @@
+# This directory is source only and has no dependencies of its own, so nothing
+# should ever be installed here. Ignored anyway so that a stray `npm install`
+# (or a symlink to a suite's `node_modules/`) can't be committed by accident.
+node_modules/
