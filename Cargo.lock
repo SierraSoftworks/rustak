@@ -2911,9 +2911,9 @@ checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "memmap2"
@@ -4150,12 +4150,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
 
 [[package]]
-name = "remoteid"
-version = "0.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "212a4b231e5b2a71fd5c1fb52a103d2ec345d1e55676a4508c866505b71a4807"
-
-[[package]]
 name = "reqwest"
 version = "0.12.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4502,56 +4496,6 @@ dependencies = [
  "tokio",
  "tracing",
  "wiremock",
-]
-
-[[package]]
-name = "rustak-plugin-example"
-version = "0.1.0"
-dependencies = [
- "clap",
- "human-errors",
- "rustak-client",
- "rustak-core",
- "rustak-cot",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rustak-plugin-firms"
-version = "0.1.0"
-dependencies = [
- "human-errors",
- "reqwest 0.13.5",
- "rustak-api",
- "rustak-client",
- "rustak-core",
- "rustak-cot",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "wiremock",
-]
-
-[[package]]
-name = "rustak-plugin-remoteid"
-version = "0.1.0"
-dependencies = [
- "clap",
- "human-errors",
- "rustak-client",
- "rustak-core",
- "rustak-cot",
- "serde",
- "tempfile",
- "tokio",
- "tracing",
- "uas-cot",
 ]
 
 [[package]]
@@ -5936,15 +5880,6 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
-
-[[package]]
-name = "uas-cot"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d4f9ce1d1b6ce9744a8225f3441755d0174d9d44374086cad81c0ecb183fef5"
-dependencies = [
- "remoteid",
-]
 
 [[package]]
 name = "ucd-parse"
