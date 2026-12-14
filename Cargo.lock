@@ -50,7 +50,7 @@ dependencies = [
  "mime",
  "percent-encoding",
  "pin-project-lite",
- "rand 0.10.4",
+ "rand 0.10.5",
  "sha1",
  "smallvec",
  "tokio",
@@ -88,7 +88,7 @@ dependencies = [
  "log",
  "memchr",
  "mime",
- "rand 0.10.4",
+ "rand 0.10.5",
  "serde",
  "serde_json",
  "serde_plain",
@@ -3295,7 +3295,7 @@ dependencies = [
  "pkcs12",
  "pkcs5",
  "pkcs8 0.11.0",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rc2",
  "sha1",
  "sha2 0.11.3",
@@ -3724,7 +3724,7 @@ dependencies = [
  "chacha20",
  "core_detect",
  "num-traits",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_xorshift",
  "regex-syntax",
  "rusty-fork",
@@ -3898,7 +3898,7 @@ dependencies = [
  "bytes",
  "getrandom 0.4.3",
  "lru-slab",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_pcg",
  "ring",
  "rustc-hash",
@@ -3980,9 +3980,9 @@ dependencies = [
 
 [[package]]
 name = "rand"
-version = "0.10.4"
+version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
 dependencies = [
  "chacha20",
  "getrandom 0.4.3",
@@ -4408,7 +4408,7 @@ dependencies = [
  "bitvec",
  "dotenvy",
  "human-errors",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rstest",
  "rustak-api",
  "serde",
@@ -4548,7 +4548,7 @@ dependencies = [
  "pretty_assertions",
  "proptest",
  "quick-xml",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rcgen",
  "reqwest 0.13.5",
  "rsa",
@@ -4902,7 +4902,7 @@ version = "0.49.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8367f7f31654b35453e20c8aca06e0ecf5a4d4793e33be139c1581e475a94e6a"
 dependencies = [
- "rand 0.10.4",
+ "rand 0.10.5",
  "sentry-types",
  "serde_json",
  "url",
@@ -4927,7 +4927,7 @@ checksum = "03da7c1f79d001b4f18e277f8207470efb262fb94c761baa195873d2ace8eb8a"
 dependencies = [
  "debugid",
  "hex",
- "rand 0.10.4",
+ "rand 0.10.5",
  "serde",
  "serde_json",
  "thiserror",
@@ -5378,7 +5378,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -5774,7 +5774,7 @@ dependencies = [
  "prost",
  "pyroscope",
  "radix_fmt",
- "rand 0.10.4",
+ "rand 0.10.5",
  "reqwest 0.12.28",
  "sentry",
  "serde",
@@ -5868,7 +5868,7 @@ dependencies = [
  "http 1.6.0",
  "httparse",
  "log",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rustls",
  "rustls-pki-types",
  "sha1",
