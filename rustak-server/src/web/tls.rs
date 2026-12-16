@@ -338,9 +338,9 @@ fn build(
     chain: Vec<CertificateDer<'static>>,
     key: PrivateKeyDer<'static>,
 ) -> Result<Arc<ServerConfig>, Error> {
-    install_crypto_provider();
-
-    ServerConfig::builder()
+    ServerConfig::builder_with_provider(crate::pki::tls::crypto_provider())
+        .with_safe_default_protocol_versions()
+        .expect("aws-lc-rs supports the default versions")
         .with_no_client_auth()
         .with_single_cert(chain, key)
         .map(Arc::new)

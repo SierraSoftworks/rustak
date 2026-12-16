@@ -33,6 +33,7 @@ use std::sync::Arc;
 
 use rustak_core::prelude::*;
 use rustls::ServerConfig;
+use rustls::crypto::CryptoProvider;
 use rustls::server::WantsServerCert;
 use rustls::server::danger::ClientCertVerifier;
 
@@ -145,12 +146,9 @@ pub fn server_config(
 
 /// Every configuration starts here: TLS 1.3 and 1.2, aws-lc-rs.
 fn base() -> rustls::ConfigBuilder<ServerConfig, rustls::WantsVerifier> {
-    install_crypto_provider();
-
-    ServerConfig::builder_with_protocol_versions(&[
-        &rustls::version::TLS13,
-        &rustls::version::TLS12,
-    ])
+    ServerConfig::builder_with_provider(crypto_provider())
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
+        .expect("aws-lc-rs supports TLS 1.3 and 1.2")
 }
 
 /// The half of a builder that has been told how to check client certificates.
@@ -172,6 +170,15 @@ pub fn install_crypto_provider() {
     ONCE.call_once(|| {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     });
+}
+
+/// The process-wide cryptography, installed first if start-up has not already.
+pub fn crypto_provider() -> Arc<CryptoProvider> {
+    install_crypto_provider();
+
+    CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
 }
 
 #[cfg(test)]
@@ -247,7 +254,10 @@ mod tests {
         let mut roots = RootCertStore::empty();
         roots.add(server_root).unwrap();
 
-        let builder = ClientConfig::builder().with_root_certificates(roots);
+        let builder = ClientConfig::builder_with_provider(crypto_provider())
+            .with_safe_default_protocol_versions()
+            .expect("the provider supports the default versions")
+            .with_root_certificates(roots);
         let client_config = match client {
             Some(client) => builder
                 .with_client_auth_cert(vec![client.der.clone()], client.private_key())
@@ -471,7 +481,9 @@ mod tests {
             let mut roots = RootCertStore::empty();
             roots.add(root).unwrap();
 
-            let client_config = ClientConfig::builder_with_protocol_versions(&[version])
+            let client_config = ClientConfig::builder_with_provider(crypto_provider())
+                .with_protocol_versions(&[version])
+                .expect("the provider supports the version")
                 .with_root_certificates(roots)
                 .with_no_client_auth();
 

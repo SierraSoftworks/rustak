@@ -183,9 +183,11 @@ mod tests {
         alpn: &[&[u8]],
         trusted: &[rustls::pki_types::CertificateDer<'static>],
     ) -> Result<Vec<rustls::pki_types::CertificateDer<'static>>, String> {
-        crate::pki::tls::install_crypto_provider();
+        let provider = crate::pki::tls::crypto_provider();
 
-        let mut server_config = rustls::ServerConfig::builder()
+        let mut server_config = rustls::ServerConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .expect("the provider supports the default versions")
             .with_no_client_auth()
             .with_cert_resolver(resolver);
         server_config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
@@ -216,7 +218,9 @@ mod tests {
             roots.add(certificate.clone()).unwrap();
         }
 
-        let mut client_config = ClientConfig::builder()
+        let mut client_config = ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .expect("the provider supports the default versions")
             .with_root_certificates(roots)
             .with_no_client_auth();
         client_config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();

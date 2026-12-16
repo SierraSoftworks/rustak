@@ -430,6 +430,9 @@ mod tests {
 
         assert!(rustls::crypto::CryptoProvider::get_default().is_some());
 
+        // Deprecated since rustls 0.23.49, and still what `tokio-tungstenite`
+        // calls, so the test has to call it too.
+        #[allow(deprecated)]
         let _config = rustls::ClientConfig::builder()
             .with_root_certificates(rustls::RootCertStore::empty())
             .with_no_client_auth();

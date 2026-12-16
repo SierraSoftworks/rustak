@@ -149,10 +149,13 @@ async fn public_listener(harness: &Harness) -> (String, PublicCa, actix_web::dev
     let _ = harness.context.install_pki(Arc::clone(&harness.pki));
 
     let authority = PublicCa::issue();
-    let mut tls = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(authority.chain.clone(), authority.key.clone_key())
-        .expect("a server configuration");
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(rustak_server::pki::tls::crypto_provider())
+            .with_safe_default_protocol_versions()
+            .expect("the provider supports the default versions")
+            .with_no_client_auth()
+            .with_single_cert(authority.chain.clone(), authority.key.clone_key())
+            .expect("a server configuration");
     tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
 
     let context = harness.context.clone();

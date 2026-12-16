@@ -60,11 +60,6 @@ impl RustakClientVerifier {
         revocations: Arc<RevocationCache>,
         mandatory: bool,
     ) -> Result<Arc<Self>, Error> {
-        // `WebPkiClientVerifier` reaches for the process-wide provider and
-        // *panics* without one; start-up installs it, and this makes a test
-        // that builds a verifier on its own behave the same way.
-        super::install_crypto_provider();
-
         let mut store = RootCertStore::empty();
 
         for root in roots {
@@ -77,13 +72,14 @@ impl RustakClientVerifier {
         // `allow_unauthenticated` is set whatever `mandatory` says, because it
         // is `client_auth_mandatory` below that rustls consults — keeping the
         // decision in one place rather than half here and half in the builder.
-        let inner = WebPkiClientVerifier::builder(Arc::new(store))
-            .allow_unauthenticated()
-            .build()
-            .wrap_system_err(
-                "The client certificate verifier could not be built.",
-                &["This is unexpected; please report it with the surrounding log entries."],
-            )?;
+        let inner =
+            WebPkiClientVerifier::builder_with_provider(Arc::new(store), super::crypto_provider())
+                .allow_unauthenticated()
+                .build()
+                .wrap_system_err(
+                    "The client certificate verifier could not be built.",
+                    &["This is unexpected; please report it with the surrounding log entries."],
+                )?;
 
         Ok(Arc::new(Self {
             inner,
