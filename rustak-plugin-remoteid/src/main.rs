@@ -292,8 +292,7 @@ mod tests {
         );
         let result = rustak_core::config::load_str::<SidecarConfig<Settings>>(&config);
         let error = result
-            .err()
-            .expect("multiple captures must be rejected")
+            .expect_err("multiple captures must be rejected")
             .to_string();
         assert!(error.contains("one receiver file"));
         assert!(error.contains("remoteid-replay fuse"));
