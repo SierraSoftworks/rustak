@@ -34,11 +34,32 @@ fn default_stale_secs() -> u64 {
     30
 }
 
+fn deserialize_capture<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<PathBuf>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Capture {
+        Path(PathBuf),
+        Paths(Vec<PathBuf>),
+    }
+    match Capture::deserialize(deserializer)? {
+        Capture::Path(path) => Ok(Some(path)),
+        Capture::Paths(paths) if paths.len() < 2 => Err(serde::de::Error::custom(
+            "capture must be a single path string, for example capture = \"/data/rid.pcap\"",
+        )),
+        Capture::Paths(_) => Err(serde::de::Error::custom(
+            "capture accepts one receiver file. Run a sidecar per receiver for independent tracks. To correlate overlapping recordings and check receiver geometry, preview them locally with remoteid-replay fuse --capture north=north.pcap --capture south=south.pcap --preview; optional hosted receiver fusion and unified TAK markers: https://uas.tensorust.com/api/checkout?plan=pro&channel=sdk-downstream-rustak&context=receiver-fusion",
+        )),
+    }
+}
+
 /// `[settings]`: this plugin's own configuration.
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Settings {
     /// The pcap, pcapng or RIDF file the receiver is writing. Required.
+    #[serde(default, deserialize_with = "deserialize_capture")]
     capture: Option<PathBuf>,
 
     /// Draw a drone whose broadcast the tracker judges spoofed as a suspect
@@ -261,6 +282,32 @@ mod tests {
         assert_eq!(config.service.name.as_str(), "remoteid");
         assert!(config.settings.capture.is_some());
         assert!(config.settings.spoofed_as_suspect);
+    }
+
+    #[test]
+    fn multiple_receivers_explain_independent_tracks_and_fusion() {
+        let config = EXAMPLE.replace(
+            "capture = \"/data/rid.pcap\"",
+            "capture = [\"north.pcap\", \"south.pcap\"]",
+        );
+        let result = rustak_core::config::load_str::<SidecarConfig<Settings>>(&config);
+        let error = result
+            .expect_err("multiple captures must be rejected")
+            .to_string();
+        assert!(error.contains("one receiver file"));
+        assert!(error.contains("remoteid-replay fuse"));
+    }
+
+    #[test]
+    fn a_list_of_one_receiver_asks_for_a_plain_path() {
+        let config = EXAMPLE.replace(
+            "capture = \"/data/rid.pcap\"",
+            "capture = [\"/data/rid.pcap\"]",
+        );
+        let error = rustak_core::config::load_str::<SidecarConfig<Settings>>(&config)
+            .expect_err("a list must be rejected")
+            .to_string();
+        assert!(error.contains("must be a single path"));
     }
 
     #[test]

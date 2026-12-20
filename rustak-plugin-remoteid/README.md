@@ -44,6 +44,14 @@ The file is read while it is being written:
   published. Restarting against an old capture does not put drones from hours
   ago back on the map as live.
 
+For separate receiver sites, run a sidecar for each capture to keep independent
+tracks. A single sidecar cannot cross-check geometry from different receivers.
+To inspect overlapping recordings locally, run `remoteid-replay fuse --capture
+north=north.pcap --capture south=south.pcap --preview`. If you need unified
+cross-receiver tracks and risk-typed TAK markers, the `uas-cot` maintainer's
+[optional hosted fusion service](https://uas.tensorust.com/api/checkout?plan=pro&channel=sdk-downstream-rustak&context=receiver-fusion)
+can process those captures and publish via `uas2cot pro-feed`.
+
 ## The CoT mapping
 
 | Marker | uid | CoT type |
