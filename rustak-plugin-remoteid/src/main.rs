@@ -299,6 +299,18 @@ mod tests {
     }
 
     #[test]
+    fn a_list_of_one_receiver_asks_for_a_plain_path() {
+        let config = EXAMPLE.replace(
+            "capture = \"/data/rid.pcap\"",
+            "capture = [\"/data/rid.pcap\"]",
+        );
+        let error = rustak_core::config::load_str::<SidecarConfig<Settings>>(&config)
+            .expect_err("a list must be rejected")
+            .to_string();
+        assert!(error.contains("must be a single path"));
+    }
+
+    #[test]
     fn a_ridf_capture_becomes_an_aircraft_and_its_operator_with_a_trust_verdict() {
         let bytes = capture::to_ridf(&drone()).unwrap();
         let frames = capture::frames(&bytes).unwrap();
