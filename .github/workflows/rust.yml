@@ -662,7 +662,7 @@ jobs:
             run_on: ubuntu-latest
             builder: cross
 
-    steps: &build-steps
+    steps:
       - name: Run setup script
         if: matrix.setup
         run: ${{ matrix.setup }}
@@ -790,54 +790,6 @@ jobs:
           name: ${{ matrix.crate.bin }}-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.extension }}
           path: target/${{ matrix.target }}/release/${{ matrix.crate.bin }}${{ matrix.extension }}
           overwrite: true
-
-  build-macos:
-    name: ${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.crate.bin }}
-    runs-on: ${{ matrix.run_on }}
-    # macOS runners are scarce, so Apple builds only run when preparing a release.
-    if: github.event_name == 'release'
-    timeout-minutes: 45
-
-    needs:
-      - deduplicate
-      - version
-      - ui
-
-    strategy:
-      fail-fast: false
-      matrix:
-        crate:
-          - { name: rustak-server, bin: rustak }
-          - { name: rustak-plugin-example, bin: rustak-plugin-example }
-          - { name: rustak-plugin-ais, bin: rustak-plugin-ais }
-          - { name: rustak-plugin-adsb, bin: rustak-plugin-adsb }
-          - { name: rustak-plugin-remoteid, bin: rustak-plugin-remoteid }
-          - { name: rustak-plugin-esb, bin: rustak-plugin-esb }
-          - { name: rustak-plugin-firms, bin: rustak-plugin-firms }
-        # `target` is a real matrix axis so the `include` entries below merge
-        # onto it by key (an include list without a shared key would collapse
-        # every target into one job per crate).
-        target:
-          - x86_64-apple-darwin
-          - aarch64-apple-darwin
-        include:
-          # Apple
-          - target: x86_64-apple-darwin
-            arch: amd64
-            os: darwin
-            run_on: macos-latest
-            builder: cargo
-            extension: ""
-            setup: ""
-          - target: aarch64-apple-darwin
-            arch: arm64
-            os: darwin
-            run_on: macos-latest
-            builder: cargo
-            extension: ""
-            setup: ""
-
-    steps: *build-steps
 
   ci:
     name: CI
@@ -1239,7 +1191,6 @@ jobs:
     if: github.event_name == 'release'
     needs:
       - build
-      - build-macos
     steps:
       # Formula name is inferred by the action from the repository (rustak),
       # matching design 01 §7.3's "formula `rustak`" — unlike automate, whose
