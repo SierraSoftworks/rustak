@@ -148,9 +148,11 @@ deduplicate ──┬─ version ───────────────�
   rustak-plugin-example, rustak-plugin-ais, rustak-plugin-adsb,
   rustak-plugin-esb, rustak-plugin-firms, rustak-plugin-remoteid}` ×
   `{x86_64-unknown-linux-musl, aarch64-unknown-linux-musl (cross),
-  x86_64-apple-darwin, aarch64-apple-darwin, x86_64-pc-windows-msvc}` — 35
-  jobs. A new plugin crate is three lines: one in each of this matrix and the
-  two Docker ones below. **No `protoc` is installed anywhere in this
+  x86_64-pc-windows-msvc}` — 21 jobs. **`build-macos`** reuses the same
+  steps for `{x86_64-apple-darwin, aarch64-apple-darwin}` (14 more jobs), but
+  only on a release, because macOS runners are often unavailable and would
+  otherwise hold up pull requests. A new plugin crate is four lines: one in
+  each of these two matrices and the two Docker ones below. **No `protoc` is installed anywhere in this
   workflow**: `rustak-cot` builds its protobuf definitions with `protox`, a
   pure-Rust `protoc` substitute, so neither the native runners nor the `cross`
   Docker image need one. Artifacts and (on a release) release assets are named
