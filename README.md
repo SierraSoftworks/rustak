@@ -25,7 +25,7 @@ have.
 
 ## Installation
 
-Install with [Homebrew](https://brew.sh) (formula published with the first tagged release):
+Install with [Homebrew](https://brew.sh) on Linux:
 
 ```sh
 brew install sierrasoftworks/tap/rustak
@@ -39,7 +39,7 @@ docker run -v $(pwd)/data:/data -p 8446:8446 -p 8443:8443 -p 8089:8089 \
   ghcr.io/sierrasoftworks/rustak:latest   # reads /data/config.toml
 ```
 
-Pre-compiled binaries for Linux (musl, static), macOS and Windows are attached to
+Pre-compiled binaries for Linux (musl, static) and Windows are attached to
 [GitHub releases](https://github.com/SierraSoftworks/rustak/releases). The binary has no runtime
 dependencies: TLS is [rustls](https://github.com/rustls/rustls), there is no OpenSSL, and the
 database is embedded.
