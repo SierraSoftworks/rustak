@@ -302,7 +302,7 @@ pub fn without_marti(xml: &str) -> String {
 /// choke on. It is logged and skipped; the rest of the document still renders.
 pub fn event_element(xml: &str) -> Option<String> {
     let Some(stripped) = stripped_of_marti(xml) else {
-        let uid = rustak_cot::xml::parse_str(xml).map_or_else(|_| None, |event| Some(event.uid));
+        let uid = rustak_cot::xml::parse_str(xml).ok().map(|event| event.uid);
         warn!(
             ?uid,
             "A stored event no longer parses and was left out of an <events> document."
