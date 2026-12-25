@@ -125,7 +125,7 @@ memchr = "2"
 thiserror = "2"
 # Short, never-across-await critical sections in the stream hub; tokio's RwLock
 # would make every routing decision an await point.
-parking_lot = "0.12.5"
+parking_lot = "0.13.0"
 
 # ---- dev ----
 proptest = "1"

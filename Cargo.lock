@@ -4212,12 +4212,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
 
 [[package]]
-name = "remoteid"
-version = "0.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "212a4b231e5b2a71fd5c1fb52a103d2ec345d1e55676a4508c866505b71a4807"
-
-[[package]]
 name = "reqwest"
 version = "0.12.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4567,56 +4561,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustak-plugin-example"
-version = "0.1.0"
-dependencies = [
- "clap",
- "human-errors",
- "rustak-client",
- "rustak-core",
- "rustak-cot",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rustak-plugin-firms"
-version = "0.1.0"
-dependencies = [
- "human-errors",
- "reqwest 0.13.5",
- "rustak-api",
- "rustak-client",
- "rustak-core",
- "rustak-cot",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "wiremock",
-]
-
-[[package]]
-name = "rustak-plugin-remoteid"
-version = "0.1.0"
-dependencies = [
- "clap",
- "human-errors",
- "rustak-client",
- "rustak-core",
- "rustak-cot",
- "serde",
- "tempfile",
- "tokio",
- "tracing",
- "uas-cot",
-]
-
-[[package]]
 name = "rustak-server"
 version = "0.1.0"
 dependencies = [
@@ -4649,7 +4593,7 @@ dependencies = [
  "opentelemetry",
  "p12-keystore",
  "p256 0.14.0",
- "parking_lot 0.12.5",
+ "parking_lot 0.13.0",
  "pem",
  "pretty_assertions",
  "proptest",
@@ -5999,15 +5943,6 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
-
-[[package]]
-name = "uas-cot"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d4f9ce1d1b6ce9744a8225f3441755d0174d9d44374086cad81c0ecb183fef5"
-dependencies = [
- "remoteid",
-]
 
 [[package]]
 name = "ucd-parse"
