@@ -164,9 +164,9 @@ dependencies = [
 
 [[package]]
 name = "actix-tls"
-version = "3.6.1"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5d41b969edabcf8784fe0215f88b33e120dde04aace700bda8f78d77ca6bd81"
+checksum = "b102906931fe370d87bb221d23d50449b082f899db05500b1a76931338ceae86"
 dependencies = [
  "actix-rt",
  "actix-service",
