@@ -522,6 +522,76 @@ mod tests {
         shutdown.cancel();
     }
 
+    #[tokio::test]
+    async fn a_refused_key_is_on_the_heartbeat_until_the_service_takes_it() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a loopback port");
+        let address = listener.local_addr().expect("a bound address");
+        let endpoint = Endpoint::try_from(format!("ws://{address}/v0/stream")).expect("loopback");
+
+        // Refuses the first subscription, closes the second one cleanly, and
+        // accepts the third, which only a reconnection after both can reach.
+        let service = tokio::spawn(async move {
+            let mut open = Vec::new();
+
+            for reply in [
+                Message::text(r#"{"error": "Api Key a-token Is Not Valid"}"#),
+                Message::Close(None),
+                Message::text(r#"{"MessageType": "SubscriptionConfirmation"}"#),
+            ] {
+                let (stream, _) = listener.accept().await.expect("a connection");
+                let mut socket = tokio_tungstenite::accept_async(stream)
+                    .await
+                    .expect("a handshake");
+
+                socket.next().await.expect("a frame").expect("readable");
+                socket.send(reply).await.expect("a reply is sent");
+                open.push(socket);
+            }
+
+            open
+        });
+
+        let (context, state) = context();
+        let shutdown = context.shutdown.clone();
+        let _feed = AisStream::open(
+            &endpoint,
+            &Secret::new("a-token"),
+            &default_message_types(),
+            context,
+        );
+
+        let mut refusal = None;
+
+        tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                let connection = state.borrow().connection.clone();
+
+                match connection {
+                    Connection::Reconnecting { last_error, .. } => refusal = Some(last_error),
+                    Connection::Connected { .. } if refusal.is_some() => return,
+                    _ => {}
+                }
+
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the refusal is reported, then the reconnection");
+
+        let refusal = refusal.expect("a refusal");
+
+        assert!(refusal.contains("Is Not Valid"), "{refusal}");
+        assert!(!refusal.contains("a-token"), "{refusal}");
+
+        tokio::time::timeout(Duration::from_secs(20), service)
+            .await
+            .expect("every connection was made")
+            .expect("the service never failed");
+        shutdown.cancel();
+    }
+
     #[test]
     fn the_process_names_a_crypto_provider_so_the_websocket_client_can_build_one() {
         // `tokio-tungstenite` builds a `ClientConfig` of its own when it is

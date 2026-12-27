@@ -493,6 +493,20 @@ mod tests {
     }
 
     #[test]
+    fn a_full_buffer_drops_an_observation_rather_than_the_connection() {
+        let parts = Parts::new();
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
+
+        for mmsi in 0..=8 {
+            frames
+                .accept(Message::binary(position(244_660_000 + mmsi)))
+                .expect("a full buffer is not fatal");
+        }
+
+        assert_eq!(parts.observations.len(), 8);
+    }
+
+    #[test]
     fn a_keep_alive_and_a_close_are_answered_rather_than_decoded() {
         let parts = Parts::new();
         let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
