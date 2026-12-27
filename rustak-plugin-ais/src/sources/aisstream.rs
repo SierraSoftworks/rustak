@@ -1,7 +1,8 @@
 //! AISStream.io, and whoever else speaks its protocol: AIS over a WebSocket,
 //! for the price of a free key.
 //!
-//! The protocol is one sentence long: open the service's [`Endpoint`], send a JSON subscription naming your API key and your bounding boxes within
+//! The protocol is one sentence long: open the service's [`Endpoint`], send a
+//! JSON subscription naming your API key and your bounding boxes within
 //! three seconds, and read messages until something goes wrong. Everything else
 //! here is the "until something goes wrong" half — a task that reconnects with
 //! a capped backoff, a buffer the sidecar's tick drains, and a connection state
