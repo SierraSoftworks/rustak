@@ -36,7 +36,7 @@ tracing = { workspace = true }
 human-errors = { workspace = true }
 clap = { workspace = true }
 futures = { workspace = true }
-# The AISStream.io subscription and the receiver on the roof.
+# The AISStream.io-compatible subscription and the receiver on the roof.
 tokio-tungstenite = { workspace = true }
 nmea-parser = { workspace = true }
 # Only for `install_default`: rustls chooses its backend from crate features and

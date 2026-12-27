@@ -981,8 +981,8 @@ Two ship with rustak — [`rustak-plugin-ais`](../rustak-plugin-ais) (vessels) a
 **AIS.** [`rustak-plugin-ais`](../rustak-plugin-ais) reads vessels from a
 receiver of your own — `!AIVDM` sentences over UDP from AIS-catcher, `rtl_ais`
 or a dAISy hat, with no key and no internet — or from the
-[AISStream.io](https://aisstream.io) WebSocket feed, which wants a free API key
-and the terms published on that site. It maps the AIS ship-type code to a
+[AISStream.io](https://aisstream.io) WebSocket feed or a service compatible with
+it, which wants a free API key and that service's terms. It maps the AIS ship-type code to a
 `VesselClass`, turns AIS's "not available" numbers (a heading of 511, a course
 of 360, a speed of 102.3 knots) into nothing at all, and joins each position
 report to the static report that carries the vessel's name a few minutes later.

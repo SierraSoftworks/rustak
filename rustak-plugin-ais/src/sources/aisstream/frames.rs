@@ -21,7 +21,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::status::ConnectionTx;
 use crate::vessels::Observation;
 
-use super::{NAME, wire};
+use super::wire;
 
 /// How long a connection may decode nothing before it says so.
 ///
@@ -63,6 +63,9 @@ pub struct Frames<'a> {
     /// that prints it.
     key: &'a Secret,
 
+    /// What the service is called in a log line.
+    name: &'a str,
+
     /// When this connection subscribed.
     since: Instant,
 
@@ -94,6 +97,7 @@ impl<'a> Frames<'a> {
         sender: &'a mpsc::Sender<Observation>,
         connection: &'a ConnectionTx,
         key: &'a Secret,
+        name: &'a str,
     ) -> Self {
         // Whatever the last connection had to say about itself, this one has
         // not said it yet.
@@ -103,6 +107,7 @@ impl<'a> Frames<'a> {
             sender,
             connection,
             key,
+            name,
             since: Instant::now(),
             frames: 0,
             decoded: 0,
@@ -138,7 +143,7 @@ impl<'a> Frames<'a> {
                     Ok(text) => self.json(text)?,
                     Err(_) => {
                         self.connection.frame_undecoded();
-                        debug!(source = NAME, "A frame that was not UTF-8 at all.");
+                        debug!(source = self.name, "A frame that was not UTF-8 at all.");
                     }
                 }
             }
@@ -191,6 +196,7 @@ impl<'a> Frames<'a> {
             return;
         }
 
+        let name = self.name;
         let frames = self.frames;
         let dropped = self.connection.dropped();
 
@@ -200,7 +206,7 @@ impl<'a> Frames<'a> {
                 self.said_nothing_arrived = true;
 
                 format!(
-                    "Subscribed to {NAME} two minutes ago and not one frame has arrived; \
+                    "Subscribed to {name} two minutes ago and not one frame has arrived; \
                      check the API key and the bounding box.",
                 )
             }
@@ -209,14 +215,14 @@ impl<'a> Frames<'a> {
                 self.said_nothing_decoded = true;
 
                 format!(
-                    "Connected to {NAME} for two minutes and none of the {frames} frames that \
+                    "Connected to {name} for two minutes and none of the {frames} frames that \
                      arrived could be decoded ({} undecoded, {} ignored).",
                     dropped.frames_undecoded, dropped.messages_ignored,
                 )
             }
         };
 
-        warn!(source = NAME, "{notice}");
+        warn!(source = self.name, "{notice}");
 
         self.connection.notice(notice);
         self.noticed = true;
@@ -231,14 +237,17 @@ impl<'a> Frames<'a> {
         self.noticed = false;
         self.connection.clear_notice();
 
-        info!(source = NAME, "The stream is being decoded again.");
+        info!(source = self.name, "The stream is being decoded again.");
     }
 
     /// Reads one frame's payload.
     fn json(&mut self, text: &str) -> Result<(), String> {
         let Ok(value) = serde_json::from_str::<Value>(text) else {
             self.connection.frame_undecoded();
-            debug!(source = NAME, "A frame this source could not read as JSON.");
+            debug!(
+                source = self.name,
+                "A frame this source could not read as JSON."
+            );
 
             return Ok(());
         };
@@ -252,7 +261,10 @@ impl<'a> Frames<'a> {
 
             if !self.confirmed {
                 self.confirmed = true;
-                info!(source = NAME, "AISStream confirmed the subscription.");
+                info!(
+                    source = self.name,
+                    "The AIS stream confirmed the subscription."
+                );
             }
 
             return Ok(());
@@ -260,7 +272,7 @@ impl<'a> Frames<'a> {
 
         let Ok(envelope) = serde_json::from_value::<wire::Envelope>(value) else {
             self.connection.message_ignored();
-            debug!(source = NAME, "A message this source does not decode.");
+            debug!(source = self.name, "A message this source does not decode.");
 
             return Ok(());
         };
@@ -307,7 +319,7 @@ impl<'a> Frames<'a> {
             Ok(()) => Ok(()),
             Err(mpsc::error::TrySendError::Full(_)) => {
                 debug!(
-                    source = NAME,
+                    source = self.name,
                     "The buffer is full; an observation was dropped."
                 );
 
@@ -371,7 +383,7 @@ mod tests {
         // The whole of the Dublin bug: every one of these arrived, and only
         // the text one was ever looked inside.
         let mut parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         assert_eq!(
             frames
@@ -407,7 +419,7 @@ mod tests {
     #[test]
     fn the_subscription_confirmation_is_a_message_this_source_knows() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         frames
             .accept(Message::binary(CONFIRMED.as_bytes().to_vec()))
@@ -427,7 +439,7 @@ mod tests {
             r#"{"Error": "Api Key rsk_supersecret Is Not Valid"}"#,
         ] {
             let parts = Parts::new();
-            let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+            let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
             let refusal = frames
                 .accept(Message::binary(reply.as_bytes().to_vec()))
@@ -445,7 +457,7 @@ mod tests {
     #[test]
     fn a_frame_this_source_cannot_read_is_counted_rather_than_fatal() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         // A lone continuation byte: valid bytes, not valid UTF-8.
         assert_eq!(
@@ -468,7 +480,7 @@ mod tests {
     #[test]
     fn a_message_this_source_does_not_recognise_is_counted_as_ignored() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         frames
             .accept(Message::binary(
@@ -483,7 +495,7 @@ mod tests {
     #[test]
     fn a_keep_alive_and_a_close_are_answered_rather_than_decoded() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         assert_eq!(
             frames
@@ -505,7 +517,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_connection_that_decodes_nothing_for_two_minutes_says_so_once() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         frames
             .accept(Message::binary(vec![0xff]))
@@ -548,7 +560,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_connection_that_hears_nothing_at_all_says_so_once() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         assert!(frames.due(), "the caller has a wake-up to take");
 
@@ -576,7 +588,7 @@ mod tests {
         // Dublin Bay at night: one report every twenty seconds, and minutes of
         // nothing in between. This must never be a warning.
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         frames
             .accept(Message::binary(CONFIRMED.as_bytes().to_vec()))
@@ -595,7 +607,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_notice_is_taken_back_when_the_stream_starts_decoding() {
         let parts = Parts::new();
-        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key);
+        let mut frames = Frames::new(&parts.sender, &parts.source, &parts.key, "aisstream.io");
 
         tokio::time::advance(Duration::from_secs(121)).await;
         frames.check_silence();
