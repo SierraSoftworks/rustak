@@ -8,7 +8,7 @@
 //! | `kind` | What it is | What it costs |
 //! |---|---|---|
 //! | `replay` | A file of tracks, offered on every tick | Nothing; for demonstrations and tests |
-//! | `aisstream` | The AISStream.io WebSocket feed | A free API key, and the site's terms |
+//! | `aisstream` | AISStream.io, or a WebSocket feed compatible with it | A free API key, and the service's terms |
 //! | `udp` | `!AIVDM` sentences from a receiver of your own | An antenna |
 //!
 //! A fourth — Fintraffic's Digitraffic MQTT feed — is described in the README
@@ -84,12 +84,16 @@ pub enum Source {
         path: PathBuf,
     },
 
-    /// The AISStream.io WebSocket feed: worldwide AIS, a free API key, and a
-    /// bounding-box subscription.
+    /// The AISStream.io WebSocket feed, or a service that speaks the same
+    /// protocol: a free API key, and a bounding-box subscription.
     #[serde(rename = "aisstream")]
     AisStream {
-        /// The key from the site's `/account` page. A credential: hold it in
-        /// the environment and write `"${{ env.AISSTREAM_API_KEY }}"` here.
+        /// Where to subscribe. Default: AISStream.io's own address.
+        #[serde(default)]
+        url: aisstream::Endpoint,
+
+        /// The key the service issued. A credential: hold it in the
+        /// environment and write `"${{ env.AISSTREAM_API_KEY }}"` here.
         #[serde(deserialize_with = "secret")]
         api_key: Secret,
 
@@ -130,9 +134,11 @@ impl Source {
                 Ok(Box::new(feed))
             }
             Self::AisStream {
+                url,
                 api_key,
                 message_types,
             } => Ok(Box::new(aisstream::AisStream::open(
+                url,
                 api_key,
                 message_types,
                 context,
@@ -143,10 +149,10 @@ impl Source {
 
     /// What to call this source before it has been opened, for a log line.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &str {
         match self {
             Self::Replay { .. } => "replay",
-            Self::AisStream { .. } => aisstream::NAME,
+            Self::AisStream { url, .. } => url.name(),
             Self::Udp { .. } => udp::NAME,
         }
     }
@@ -223,6 +229,7 @@ mod tests {
         let Source::AisStream {
             api_key,
             message_types,
+            ..
         } = &stream
         else {
             panic!("an aisstream source");
@@ -231,6 +238,13 @@ mod tests {
         assert_eq!(api_key.expose(), "abc123");
         assert_eq!(message_types, &aisstream::default_message_types());
         assert_eq!(stream.kind(), "aisstream.io");
+
+        let compatible = load(
+            "kind = \"aisstream\"\nurl = \"wss://ais.openwaters.io/v0/stream\"\napi_key = \"abc123\"",
+        )
+        .expect("a compatible service");
+
+        assert_eq!(compatible.kind(), "ais.openwaters.io");
     }
 
     #[test]

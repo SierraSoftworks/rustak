@@ -1,7 +1,8 @@
-//! AISStream.io: worldwide AIS over a WebSocket, for the price of a free key.
+//! AISStream.io, and whoever else speaks its protocol: AIS over a WebSocket,
+//! for the price of a free key.
 //!
-//! The protocol is one sentence long: open `wss://stream.aisstream.io/v0/stream`,
-//! send a JSON subscription naming your API key and your bounding boxes within
+//! The protocol is one sentence long: open the service's [`Endpoint`], send a
+//! JSON subscription naming your API key and your bounding boxes within
 //! three seconds, and read messages until something goes wrong. Everything else
 //! here is the "until something goes wrong" half — a task that reconnects with
 //! a capped backoff, a buffer the sidecar's tick drains, and a connection state
@@ -23,9 +24,10 @@
 //! link should prefer a receiver of their own or a smaller area. Noted in the
 //! M9-01 status note rather than silently skipped.
 //!
-//! **Terms:** a free API key from <https://aisstream.io/account>, and the terms
-//! published on that site. No licence text is published for the data itself.
+//! **Terms:** those of the service the endpoint names, which is also who issues
+//! the key.
 
+mod endpoint;
 mod frames;
 mod wire;
 
@@ -43,15 +45,10 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::status::{Connection, ConnectionTx};
 use crate::vessels::{Observation, Vessels};
 
+pub use endpoint::Endpoint;
 use frames::{Frames, Step};
 
 use super::{Backoff, SourceContext};
-
-/// What this source calls itself in a log line and on a heartbeat.
-pub const NAME: &str = "aisstream.io";
-
-/// The one endpoint the service publishes.
-const ENDPOINT: &str = "wss://stream.aisstream.io/v0/stream";
 
 /// How many observations are buffered between the socket and the sidecar's
 /// tick. A busy North Sea box is a few hundred messages a second and a tick is
@@ -85,9 +82,11 @@ pub fn default_message_types() -> Vec<String> {
         .collect()
 }
 
-/// A live subscription to AISStream.io.
+/// A live subscription to an AISStream.io-compatible service.
 #[derive(Debug)]
 pub struct AisStream {
+    /// What the service is called.
+    name: String,
     /// What the socket task has heard since the last tick.
     observations: mpsc::Receiver<Observation>,
     /// The per-MMSI memory that turns two message types into one track.
@@ -100,7 +99,12 @@ impl AisStream {
     /// Opening never fails: an upstream that is refusing connections is a
     /// heartbeat that says so, not a sidecar that will not start.
     #[must_use]
-    pub fn open(api_key: &Secret, message_types: &[String], context: SourceContext) -> Self {
+    pub fn open(
+        endpoint: &Endpoint,
+        api_key: &Secret,
+        message_types: &[String],
+        context: SourceContext,
+    ) -> Self {
         // `rustls` picks its backend from crate features and panics when more
         // than one is enabled; rustak's graph enables two, transitively. Naming
         // the process default here is what lets `tokio-tungstenite` build a
@@ -115,6 +119,7 @@ impl AisStream {
         ));
 
         tokio::spawn(run(
+            endpoint.clone(),
             subscription,
             api_key.clone(),
             sender,
@@ -123,8 +128,13 @@ impl AisStream {
         ));
 
         Self {
+            name: endpoint.name().to_string(),
             observations,
-            vessels: Vessels::new(NAME, context.policy.stale(), context.policy.max_tracks),
+            vessels: Vessels::new(
+                endpoint.name(),
+                context.policy.stale(),
+                context.policy.max_tracks,
+            ),
         }
     }
 }
@@ -132,7 +142,7 @@ impl AisStream {
 #[async_trait]
 impl Feed for AisStream {
     fn name(&self) -> &str {
-        NAME
+        &self.name
     }
 
     async fn poll(&mut self) -> Result<Vec<Track>, Error> {
@@ -154,8 +164,10 @@ impl Feed for AisStream {
 /// backoff reached its ceiling. One run of trouble is one warning with the
 /// cause, a reminder every five minutes with a count, and one line when it
 /// ends; a stream that closes and reopens cleanly says nothing at all.
-#[derive(Default)]
-struct Announced {
+struct Announced<'a> {
+    /// What the service is called.
+    name: &'a str,
+
     /// The run of connections that did not work.
     trouble: Repeated,
 
@@ -163,7 +175,16 @@ struct Announced {
     ever: bool,
 }
 
-impl Announced {
+impl<'a> Announced<'a> {
+    /// Nothing said yet about this service.
+    fn new(name: &'a str) -> Self {
+        Self {
+            name,
+            trouble: Repeated::default(),
+            ever: false,
+        }
+    }
+
     /// One connection that failed, before or during the handshake.
     ///
     /// `reason` is only ever the endpoint, the transport, or the service's own
@@ -172,18 +193,18 @@ impl Announced {
     fn unavailable(&mut self, reason: &str, retry_in: Duration) {
         match self.trouble.happened(Timestamp::now()) {
             Report::First => warn!(
-                source = NAME,
+                source = self.name,
                 retry_in = ?retry_in,
                 "The AIS stream is unavailable: {reason}",
             ),
             Report::Reminder { count, over } => warn!(
-                source = NAME,
+                source = self.name,
                 "The AIS stream is still unavailable: {count} attempts failed in the last {}. \
                  {reason}",
                 humanised(over),
             ),
             _ => debug!(
-                source = NAME,
+                source = self.name,
                 retry_in = ?retry_in,
                 "The AIS stream is still unavailable: {reason}",
             ),
@@ -194,12 +215,12 @@ impl Announced {
     fn subscribed(&mut self) {
         match self.trouble.cleared(Timestamp::now()) {
             Report::Recovered { count, over } => info!(
-                source = NAME,
+                source = self.name,
                 "Subscribed to the AIS stream again after {} and {count} failed attempts.",
                 humanised(over),
             ),
-            _ if !self.ever => info!(source = NAME, "Subscribed to the AIS stream."),
-            _ => debug!(source = NAME, "Subscribed to the AIS stream."),
+            _ if !self.ever => info!(source = self.name, "Subscribed to the AIS stream."),
+            _ => debug!(source = self.name, "Subscribed to the AIS stream."),
         }
 
         self.ever = true;
@@ -208,6 +229,7 @@ impl Announced {
 
 /// Keeps the subscription open until the sidecar stops.
 async fn run(
+    endpoint: Endpoint,
     subscription: Secret,
     api_key: Secret,
     sender: mpsc::Sender<Observation>,
@@ -215,10 +237,11 @@ async fn run(
     shutdown: Shutdown,
 ) {
     let mut backoff = Backoff::default();
-    let mut announced = Announced::default();
+    let mut announced = Announced::new(endpoint.name());
 
     while !shutdown.is_cancelled() {
         match stream(
+            &endpoint,
             &subscription,
             &api_key,
             &sender,
@@ -231,7 +254,10 @@ async fn run(
             Ok(()) => {
                 // A stream that closed after working is not news; the
                 // subscription that follows it says so if it is.
-                debug!(source = NAME, "The AIS stream closed; reconnecting.");
+                debug!(
+                    source = endpoint.name(),
+                    "The AIS stream closed; reconnecting."
+                );
                 backoff.reset();
             }
             Err(reason) => {
@@ -248,18 +274,19 @@ async fn run(
 
 /// One connection, from the handshake to whatever ended it.
 async fn stream(
+    endpoint: &Endpoint,
     subscription: &Secret,
     api_key: &Secret,
     sender: &mpsc::Sender<Observation>,
     connection: &ConnectionTx,
     shutdown: &Shutdown,
-    announced: &mut Announced,
+    announced: &mut Announced<'_>,
 ) -> Result<(), String> {
-    let opened = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(ENDPOINT))
+    let url = endpoint.url();
+    let opened = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(url))
         .await
-        .map_err(|_| format!("{ENDPOINT} did not answer within {CONNECT_TIMEOUT:?}"))?;
-    let (mut socket, _) =
-        opened.map_err(|err| format!("{ENDPOINT} refused the connection ({err})"))?;
+        .map_err(|_| format!("{url} did not answer within {CONNECT_TIMEOUT:?}"))?;
+    let (mut socket, _) = opened.map_err(|err| format!("{url} refused the connection ({err})"))?;
 
     // Within three seconds of the socket opening, or the server closes it.
     tokio::time::timeout(
@@ -273,7 +300,7 @@ async fn stream(
     announced.subscribed();
     connection.send_replace(Connection::connected());
 
-    let mut frames = Frames::new(sender, connection, api_key);
+    let mut frames = Frames::new(sender, connection, api_key, endpoint.name());
 
     loop {
         let message = tokio::select! {
@@ -363,8 +390,12 @@ mod tests {
         let (context, state) = context();
         context.shutdown.cancel();
 
-        let mut feed =
-            AisStream::open(&Secret::new("not-a-key"), &default_message_types(), context);
+        let mut feed = AisStream::open(
+            &Endpoint::default(),
+            &Secret::new("not-a-key"),
+            &default_message_types(),
+            context,
+        );
 
         assert_eq!(feed.name(), "aisstream.io");
         assert!(feed.poll().await.expect("a poll never fails").is_empty());
@@ -380,10 +411,11 @@ mod tests {
         let (sender, observations) = mpsc::channel(8);
         let (source, _state) = crate::status::connection();
         let key = Secret::new("not-a-key");
-        let mut frames = Frames::new(&sender, &source, &key);
+        let mut frames = Frames::new(&sender, &source, &key, "aisstream.io");
         let mut feed = AisStream {
+            name: "aisstream.io".to_string(),
             observations,
-            vessels: Vessels::new(NAME, Duration::from_secs(120), 100),
+            vessels: Vessels::new("aisstream.io", Duration::from_secs(120), 100),
         };
 
         // The two halves of a vessel, in the order a receiver hears them — and
@@ -415,6 +447,79 @@ mod tests {
             "the static report's ship type reaches the CoT symbol",
         );
         assert!(feed.poll().await.expect("an empty poll").is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_compatible_service_is_subscribed_to_and_named_on_its_tracks() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a loopback port");
+        let address = listener.local_addr().expect("a bound address");
+        let endpoint = Endpoint::try_from(format!("ws://{address}/v0/stream")).expect("loopback");
+
+        let service = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("a connection");
+            let mut socket = tokio_tungstenite::accept_async(stream)
+                .await
+                .expect("a handshake");
+            let subscription = socket.next().await.expect("a frame").expect("readable");
+
+            socket
+                .send(Message::text(
+                    r#"{"MessageType":"PositionReport",
+                        "MetaData":{"MMSI":244660000,"latitude":51.95,"longitude":4.13,
+                                    "time_utc":"2026-09-20 12:00:00 +0000 UTC"},
+                        "Message":{"PositionReport":{"Latitude":51.95,"Longitude":4.13,
+                                                     "Sog":6.2,"Cog":271.5,
+                                                     "NavigationalStatus":0}}}"#,
+                ))
+                .await
+                .expect("a position is sent");
+
+            (subscription, socket)
+        });
+
+        let (context, _state) = context();
+        let shutdown = context.shutdown.clone();
+        let mut feed = AisStream::open(
+            &endpoint,
+            &Secret::new("a-token"),
+            &default_message_types(),
+            context,
+        );
+
+        let (subscription, _socket) = service.await.expect("the service was subscribed to");
+        assert!(
+            subscription
+                .to_text()
+                .expect("JSON text")
+                .contains("a-token")
+        );
+
+        let tracks = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let tracks = feed.poll().await.expect("a poll never fails");
+
+                if !tracks.is_empty() {
+                    return tracks;
+                }
+
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the position arrives");
+
+        assert_eq!(tracks.len(), 1);
+        assert!(
+            tracks[0]
+                .remarks
+                .contains(&("Source".to_string(), "127.0.0.1".to_string())),
+            "{:?}",
+            tracks[0].remarks,
+        );
+
+        shutdown.cancel();
     }
 
     #[test]

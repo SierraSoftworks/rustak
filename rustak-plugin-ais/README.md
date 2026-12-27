@@ -20,7 +20,7 @@ One is chosen per deployment, in `[settings.source]`.
 | `kind` | What it is | What it needs | Terms |
 |---|---|---|---|
 | `udp` | `!AIVDM` sentences from a receiver of your own | An antenna and a UDP port | None — it is your receiver |
-| `aisstream` | The AISStream.io WebSocket feed | A free API key | The terms published on aisstream.io |
+| `aisstream` | AISStream.io, or a WebSocket feed compatible with it | A free API key | The service's own |
 | `replay` | A file of tracks, offered on every tick | Nothing | None |
 
 ### `udp` — a receiver of your own
@@ -45,16 +45,20 @@ Decoding is [`nmea-parser`](https://crates.io/crates/nmea-parser) (Apache-2.0).
 No key, no account, no internet: this is the source a deployment without one
 should use.
 
-### `aisstream` — worldwide AIS over a WebSocket
+### `aisstream` — AIS over a WebSocket
 
-[AISStream.io](https://aisstream.io) aggregates receivers worldwide and streams
-JSON over `wss://stream.aisstream.io/v0/stream`. Get a **free API key** from
-[aisstream.io/account](https://aisstream.io/account) — it is shown once — and
-keep it in the environment rather than in a file:
+[AISStream.io](https://aisstream.io) streams JSON over
+`wss://stream.aisstream.io/v0/stream`, which is the default `url`. It **stops on
+31 December 2026** and issues no new keys. [Open Waters
+AIS](https://openwaters.io/api/ais/) serves the same protocol: set `url` to its
+address and use a free
+[personal token](https://openwaters.io/ais/token/) as the key. Keep the key in
+the environment rather than in a file:
 
 ```toml
 [settings.source]
 kind = "aisstream"
+url = "wss://ais.openwaters.io/v0/stream"
 api_key = "${{ env.AISSTREAM_API_KEY }}"
 ```
 
@@ -73,14 +77,15 @@ service refuses the subscription for, and a connection that is open but
 decoding nothing, are reported on the Services page (with `frames_undecoded`
 and `messages_ignored` beside them) rather than left to a log.
 
-Two limits are worth knowing: **three connections per account and per IP**, and
-a server that drops a client which stops reading. `permessage-deflate` is *not*
+Two limits are worth knowing: each service caps the connections it allows per key
+(AISStream.io three, Open Waters two), and a server that drops a client which stops reading. `permessage-deflate` is *not*
 negotiated — `tungstenite` does not implement the extension — so a large box
 over a metered link costs more bandwidth than it needs to; prefer a receiver of
 your own or a smaller area.
 
-**Terms:** the site publishes no licence text for the data. What you agree to is
-the terms on aisstream.io, and a free API key is what they are attached to.
+**Terms:** those of the service `url` names. AISStream.io publishes no licence
+text for the data. Open Waters' free access is for personal, non-commercial use.
+The `Source` remark on each track is the service's host name.
 
 ### `replay` — a file, for demonstrations and tests
 
@@ -241,7 +246,7 @@ file, and takes effect on the sidecar's next read without a restart; removing
 | Source | Data licence | What you agree to |
 |---|---|---|
 | `udp` | None — your receiver, your data | Nothing |
-| `aisstream` | Not published | The terms on [aisstream.io](https://aisstream.io), attached to the free API key |
+| `aisstream` | The service's own; AISStream.io publishes none | The terms of the service `url` names, attached to its key |
 | `replay` | Ours; the fixture is written by hand | Nothing |
 
 Nothing is hard-coded: a deployment names the source it is entitled to use, and
