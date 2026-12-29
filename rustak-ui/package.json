@@ -6,6 +6,6 @@
   "dependencies": {
     "maplibre-gl": "6.23.1",
     "mil-std-2525": "0.2.8",
-    "milsymbol": "3.0.6"
+    "milsymbol": "3.0.7"
   }
 }
