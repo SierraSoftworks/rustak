@@ -596,6 +596,10 @@ mod tests {
             let mut feed = Feed::open(&production(&base)).await;
 
             assert_eq!(feed.next().await, Some(3));
+            // reqwest (0.13.6 on) starts the silence from the next read after
+            // a frame, not from the frame itself, so the reader has to be
+            // waiting again before the clock means anything.
+            assert!(feed.is_open().await, "the feed is open once read");
 
             advance(FEED_IDLE_TIMEOUT - TICK).await;
             assert!(

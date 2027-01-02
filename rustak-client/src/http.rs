@@ -200,8 +200,8 @@ pub fn client(
 /// against a 30 second timeout it had inherited from ordinary calls.
 ///
 /// What bounds it instead: [`CONNECT_TIMEOUT`] on getting the connection up,
-/// and `idle` — a *read* timeout, which `reqwest` resets on every byte that
-/// arrives — on the silence afterwards. `idle` is a parameter rather than a
+/// and `idle` — a *read* timeout, which `reqwest` restarts on each read that
+/// follows a chunk — on the silence afterwards. `idle` is a parameter rather than a
 /// constant so a test can assert the behaviour in milliseconds instead of
 /// minutes; production passes [`FEED_IDLE_TIMEOUT`].
 ///
